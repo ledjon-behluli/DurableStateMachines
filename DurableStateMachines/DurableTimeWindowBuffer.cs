@@ -149,8 +149,6 @@ public interface IDurableTimeWindowBufferCommandCodec<T>
 internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableTimeWindowBufferCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -167,9 +165,7 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.SetWindow);
-
         payloadWriter.WriteVarUInt64((ulong)windowSeconds);
 
         payloadWriter.Commit();
@@ -183,7 +179,6 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Enqueue);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), item);
@@ -200,7 +195,6 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Dequeue);
 
         payloadWriter.Commit();
@@ -214,7 +208,6 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -228,9 +221,7 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
-
         payloadWriter.WriteVarUInt64((ulong)windowSeconds);
         payloadWriter.WriteVarUInt32((uint)count);
 
@@ -252,13 +243,6 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

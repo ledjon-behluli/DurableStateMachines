@@ -154,8 +154,6 @@ public interface IDurableRingBufferCommandCodec<T>
 internal sealed class DurableRingBufferCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableRingBufferCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -172,7 +170,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.SetCapacity);
 
         payloadWriter.WriteVarUInt32((uint)capacity);
@@ -188,7 +185,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Enqueue);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), item);
@@ -204,7 +200,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Dequeue);
 
         payloadWriter.Commit();
@@ -218,7 +213,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -232,7 +226,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
 
         payloadWriter.WriteVarUInt32((uint)count);
@@ -255,13 +248,6 @@ internal sealed class DurableRingBufferCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

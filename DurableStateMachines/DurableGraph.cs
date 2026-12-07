@@ -168,8 +168,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
     IFieldCodec<TNode> nodeCodec, IFieldCodec<TEdge> edgeCodec, SerializerSessionPool sessionPool)
         : IDurableGraphCommandCodec<TNode, TEdge>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -188,7 +186,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.AddNode);
 
         nodeCodec.WriteField(ref payloadWriter, 0, typeof(TNode), node);
@@ -204,7 +201,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.RemoveNode);
 
         nodeCodec.WriteField(ref payloadWriter, 0, typeof(TNode), node);
@@ -220,7 +216,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.AddEdge);
 
         nodeCodec.WriteField(ref payloadWriter, 0, typeof(TNode), source);
@@ -238,7 +233,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.UpsertEdge);
 
         nodeCodec.WriteField(ref payloadWriter, 0, typeof(TNode), source);
@@ -256,7 +250,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.RemoveEdge);
 
         nodeCodec.WriteField(ref payloadWriter, 0, typeof(TNode), source);
@@ -273,7 +266,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -287,7 +279,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
 
         // The snapshot format is the list of all nodes, followed by the list of all edges.
@@ -325,13 +316,6 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

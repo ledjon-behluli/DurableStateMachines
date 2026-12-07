@@ -121,8 +121,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
     IFieldCodec<TKey> keyCodec, IFieldCodec<TValue> valueCodec, SerializerSessionPool sessionPool)
         : IDurableTimeWindowBufferCollectionCommandCodec<TKey, TValue>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Snapshot = 0,
@@ -141,7 +139,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.SetWindow);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -158,7 +155,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.EnqueueItem);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -176,7 +172,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.DequeueItem);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -192,7 +187,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.ClearBuffer);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -208,7 +202,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.RemoveBuffer);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -224,7 +217,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.ClearAll);
 
         payloadWriter.Commit();
@@ -238,9 +230,7 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
-
         payloadWriter.WriteVarUInt32((uint)bufferCount);
 
         foreach (var (key, windowSeconds, count, items) in buffers)
@@ -271,13 +261,6 @@ internal sealed class DurableTimeWindowBufferCollectionCommandBinaryCodec<TKey, 
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

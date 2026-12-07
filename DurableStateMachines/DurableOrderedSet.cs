@@ -111,8 +111,6 @@ public interface IDurableOrderedSetCommandCodec<T>
 internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableOrderedSetCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -128,7 +126,6 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Add);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), item);
@@ -144,7 +141,6 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Remove);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), item);
@@ -160,7 +156,6 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -174,7 +169,6 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
         payloadWriter.WriteVarUInt32((uint)items.Count);
 
@@ -196,13 +190,6 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

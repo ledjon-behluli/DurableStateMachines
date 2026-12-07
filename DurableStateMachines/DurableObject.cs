@@ -58,8 +58,6 @@ public interface IDurableObjectCommandCodec<T>
 internal sealed class DurableObjectCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableObjectCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     public void WriteState(T value, JournalStreamWriter writer)
     {
         using var entry = writer.BeginEntry();
@@ -67,7 +65,6 @@ internal sealed class DurableObjectCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         codec.WriteField(ref payloadWriter, 0, typeof(T), value);
 
         payloadWriter.Commit();
@@ -82,14 +79,8 @@ internal sealed class DurableObjectCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var field = reader.ReadFieldHeader();
+
         handler.ApplyState(codec.ReadValue(ref reader, field)!);
 
         Helpers.ThrowIfTrailingData(ref reader);

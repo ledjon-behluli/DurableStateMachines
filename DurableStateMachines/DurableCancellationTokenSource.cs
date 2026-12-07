@@ -114,8 +114,6 @@ public interface IDurableCancellationTokenSourceCommandCodec
 internal sealed class DurableCancellationTokenSourceCommandBinaryCodec(
     SerializerSessionPool sessionPool) : IDurableCancellationTokenSourceCommandCodec
 {
-    private const byte VersionByte = 0;
-
     public void WriteState(bool isCanceled, bool isScheduled, long requestTicks, long delayTicks, JournalStreamWriter writer)
     {
         using var entry = writer.BeginEntry();
@@ -123,7 +121,6 @@ internal sealed class DurableCancellationTokenSourceCommandBinaryCodec(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteByte((byte)(isCanceled ? 1 : 0));
         payloadWriter.WriteByte((byte)(isScheduled ? 1 : 0));
 
@@ -143,13 +140,8 @@ internal sealed class DurableCancellationTokenSourceCommandBinaryCodec(
 
         using var slice = input.Peek(input.Length);
         using var session = sessionPool.GetSession();
-        var reader = Reader.Create(slice, session);
 
-        var version = reader.ReadByte();
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
+        var reader = Reader.Create(slice, session);
 
         var isCanceled = reader.ReadByte() == 1;
         var isScheduled = reader.ReadByte() == 1;

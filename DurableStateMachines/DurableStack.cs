@@ -110,8 +110,6 @@ public interface IDurableStackCommandCodec<T>
 internal sealed class DurableStackCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableStackCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -127,7 +125,6 @@ internal sealed class DurableStackCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Push);
         
         codec.WriteField(ref payloadWriter, 0, typeof(T), item);
@@ -143,7 +140,6 @@ internal sealed class DurableStackCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Pop);
 
         payloadWriter.Commit();
@@ -157,7 +153,6 @@ internal sealed class DurableStackCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -171,7 +166,6 @@ internal sealed class DurableStackCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
         payloadWriter.WriteVarUInt32((uint)items.Count);
 
@@ -196,13 +190,6 @@ internal sealed class DurableStackCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

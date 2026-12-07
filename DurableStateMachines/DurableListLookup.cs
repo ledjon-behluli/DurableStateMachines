@@ -133,8 +133,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
     IFieldCodec<TKey> keyCodec, IFieldCodec<TValue> valueCodec, SerializerSessionPool sessionPool)
         : IDurableListLookupCommandCodec<TKey, TValue>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -151,7 +149,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Add);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -168,7 +165,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.RemoveKey);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -184,7 +180,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.RemoveItem);
 
         keyCodec.WriteField(ref payloadWriter, 0, typeof(TKey), key);
@@ -201,7 +196,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -215,7 +209,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
         payloadWriter.WriteVarUInt32((uint)items.Count);
 
@@ -242,13 +235,6 @@ internal sealed class DurableListLookupCommandBinaryCodec<TKey, TValue>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)

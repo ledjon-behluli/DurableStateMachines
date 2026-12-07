@@ -146,8 +146,6 @@ public interface IDurableTreeCommandCodec<T>
 internal sealed class DurableTreeCommandBinaryCodec<T>(
     IFieldCodec<T> codec, SerializerSessionPool sessionPool) : IDurableTreeCommandCodec<T>
 {
-    private const byte VersionByte = 0;
-
     private enum CommandType : uint
     {
         Clear = 0,
@@ -165,7 +163,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.SetRoot);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), root);
@@ -181,7 +178,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Add);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), parent);
@@ -198,7 +194,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Remove);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), value);
@@ -214,7 +209,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Move);
 
         codec.WriteField(ref payloadWriter, 0, typeof(T), value);
@@ -231,7 +225,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Clear);
 
         payloadWriter.Commit();
@@ -245,9 +238,7 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 
         var payloadWriter = Writer.Create(entry.Writer, session);
 
-        payloadWriter.WriteByte(VersionByte);
         payloadWriter.WriteVarUInt32((uint)CommandType.Snapshot);
-
         payloadWriter.WriteVarUInt32((uint)count);
 
         if (count > 0)
@@ -277,13 +268,6 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
         using var session = sessionPool.GetSession();
 
         var reader = Reader.Create(slice, session);
-        var version = reader.ReadByte();
-
-        if (version != VersionByte)
-        {
-            throw new NotSupportedException($"This command codec supports version {(uint)VersionByte} and not version {(uint)version}.");
-        }
-
         var command = (CommandType)reader.ReadVarUInt32();
 
         switch (command)
