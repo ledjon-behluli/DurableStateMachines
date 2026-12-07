@@ -6,34 +6,39 @@ on:
       nuget_version:
         type: string
         description: NuGet version
-        
+
 permissions:
   contents: write
-  
+  id-token: write
+
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v1
-    - name: Setup .NET Core
-      uses: actions/setup-dotnet@v1
-      with:
-        dotnet-version: 10.0.x
-        
-    - name: Build
-      run: dotnet build --configuration Release
-      
-    - name: Test
-      run: dotnet test DurableStateMachines.Tests/DurableStateMachines.Tests.csproj --configuration Release
-    
-    - name: Pack
-      working-directory: DurableStateMachines
-      run: dotnet pack --configuration Release --no-build -p:Version=${{ inputs.nuget_version }}
-      
-    - name: Push
-      working-directory: DurableStateMachines/bin/Release
-      run: |
-        dotnet nuget push OrleansDurableStateMachines.*.nupkg --skip-duplicate -k ${{ secrets.NUGET_KEY }} -s https://api.nuget.org/v3/index.json
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
 
+      - name: Build
+        run: dotnet build --configuration Release
+
+      - name: Test
+        run: dotnet test DurableStateMachines.Tests/DurableStateMachines.Tests.csproj --configuration Release
+
+      - name: Pack
+        working-directory: DurableStateMachines
+        run: dotnet pack --configuration Release --no-build -p:Version=${{ inputs.nuget_version }}
+
+      - name: NuGet login
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USERNAME }}
+
+      - name: Push
+        working-directory: DurableStateMachines/bin/Release
+        run: |
+          dotnet nuget push OrleansDurableStateMachines.*.nupkg --skip-duplicate -k ${{ steps.login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json
