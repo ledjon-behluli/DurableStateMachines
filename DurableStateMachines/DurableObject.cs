@@ -11,7 +11,7 @@ namespace Ledjon.DurableStateMachines;
 /// <typeparam name="T">The type of the state object. Must be a class with a parameterless constructor.</typeparam>
 /// <remarks>
 /// You can think of this component like a <see cref="IDurableValue{T}"/>, but built with reference types in mind,
-/// specifically the ability to do direct mutations. And while <see cref="DurableState{T}"/> achives that,
+/// specifically the ability to do direct mutations. And while DurableState{T} from Orleans achives that,
 /// this component simplifies the API surface to work with.
 /// </remarks>
 public interface IDurableObject<T> where T : class, new()
