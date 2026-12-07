@@ -229,7 +229,7 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
         T ReadValue<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return codec.ReadValue(ref reader, field);
+            return codec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -238,7 +238,7 @@ internal sealed class DurableOrderedSetCommandBinaryCodec<T>(
 internal sealed class DurableOrderedSet<T> :
     IDurableOrderedSet<T>,
     IDurableOrderedSetCommandHandler<T>,
-    IJournaledState
+    IStateMachine
 {
     private JournalStreamWriter? _writer;
     private readonly HashSet<T> _set = [];
@@ -251,7 +251,7 @@ internal sealed class DurableOrderedSet<T> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurableOrderedSetCommandCodec<T>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count
@@ -265,21 +265,19 @@ internal sealed class DurableOrderedSet<T> :
 
     public ReadOnlySpan<T> OrderedItems => CollectionsMarshal.AsSpan(_list);
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and append entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         ApplyClear();
         _writer = writer;

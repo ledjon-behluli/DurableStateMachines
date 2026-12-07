@@ -376,14 +376,14 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
         TNode ReadNode<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return nodeCodec.ReadValue(ref reader, field);
+            return nodeCodec.ReadValue(ref reader, field)!;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         TEdge ReadEdge<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return edgeCodec.ReadValue(ref reader, field);
+            return edgeCodec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -392,8 +392,7 @@ internal sealed class DurableGraphCommandBinaryCodec<TNode, TEdge>(
 internal sealed class DurableGraph<TNode, TEdge> :
     IDurableGraph<TNode, TEdge>,
     IDurableGraphCommandHandler<TNode, TEdge>,
-    IJournaledState
-        where TNode : notnull
+    IStateMachine where TNode : notnull
 {
     private JournalStreamWriter? _writer;
     private readonly Dictionary<TNode, NodeInfo> _nodes = [];
@@ -405,31 +404,29 @@ internal sealed class DurableGraph<TNode, TEdge> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurableGraphCommandCodec<TNode, TEdge>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count => _nodes.Count;
     public IReadOnlyCollection<TNode> Nodes => _nodes.Keys;
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and append entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter)
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter)
     {
         var edgeCount = _nodes.Values.Sum(n => n.Outgoing.Count);
         _codec.WriteSnapshot(Nodes, edgeCount, GetEdges(), snapshotWriter);
     }
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         ApplyClear();
         _writer = writer;

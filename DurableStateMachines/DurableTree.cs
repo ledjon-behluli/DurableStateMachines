@@ -331,7 +331,7 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
         T ReadValue<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return codec.ReadValue(ref reader, field);
+            return codec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -340,7 +340,7 @@ internal sealed class DurableTreeCommandBinaryCodec<T>(
 internal sealed class DurableTree<T> :
     IDurableTree<T>,
     IDurableTreeCommandHandler<T>,
-    IJournaledState
+    IStateMachine
         where T : notnull
 {
     private JournalStreamWriter? _writer;
@@ -354,26 +354,24 @@ internal sealed class DurableTree<T> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurableTreeCommandCodec<T>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count => _nodes.Count;
     public bool IsEmpty => _root is null;
     public T Root => _root ?? throw new InvalidOperationException("The tree is empty.");
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and append entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter)
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter)
     {
         if (_nodes.Count == 0)
         {
@@ -385,7 +383,7 @@ internal sealed class DurableTree<T> :
         }
     }
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         ApplyClear();
         _writer = writer;

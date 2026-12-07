@@ -29,7 +29,7 @@ public class TestFixture : IAsyncLifetime
         
         builder.ConfigureSilo((options, siloBuilder) =>
         {
-            siloBuilder.AddJournalStorage();
+            siloBuilder.AddJournaling();
             siloBuilder.Services.Configure<JournaledStateManagerOptions>(options => options.JournalFormatKey = "orleans-binary");
             siloBuilder.Services.AddSingleton<TimeProvider>(TimeProvider);
             siloBuilder.Services.AddSingleton<IJournalStorageProvider, VolatileJournalStorageProvider>();

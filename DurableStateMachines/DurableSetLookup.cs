@@ -276,14 +276,14 @@ internal sealed class DurableSetLookupCommandBinaryCodec<TKey, TValue>(
         TKey ReadKey<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return keyCodec.ReadValue(ref reader, field);
+            return keyCodec.ReadValue(ref reader, field)!;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         TValue ReadValue<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return valueCodec.ReadValue(ref reader, field);
+            return valueCodec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -291,7 +291,7 @@ internal sealed class DurableSetLookupCommandBinaryCodec<TKey, TValue>(
 internal sealed class DurableSetLookup<TKey, TValue> :
     IDurableSetLookup<TKey, TValue>,
     IDurableSetLookupCommandHandler<TKey, TValue>,
-    IJournaledState
+    IStateMachine
         where TKey : notnull
 {
     private JournalStreamWriter? _writer;
@@ -304,7 +304,7 @@ internal sealed class DurableSetLookup<TKey, TValue> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurableSetLookupCommandCodec<TKey, TValue>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count => _items.Count;
@@ -328,21 +328,19 @@ internal sealed class DurableSetLookup<TKey, TValue> :
         }
     }
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and append entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         ApplyClear();
         _writer = writer;

@@ -17,7 +17,7 @@ var host = Host.CreateDefaultBuilder(args)
     .UseOrleans(builder =>
     {
         builder.UseLocalhostClustering();
-        builder.AddJournalStorage();
+        builder.AddJournaling();
         builder.Services.Configure<JournaledStateManagerOptions>(options => options.JournalFormatKey = "orleans-binary");
         builder.Services.AddSingleton<IJournalStorageProvider, VolatileJournalStorageProvider>();
         builder.Services.AddDurableStateMachines();

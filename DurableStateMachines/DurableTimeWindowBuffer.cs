@@ -292,7 +292,7 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
         T ReadValue<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return codec.ReadValue(ref reader, field);
+            return codec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -301,7 +301,7 @@ internal sealed class DurableTimeWindowBufferCommandBinaryCodec<T>(
 internal sealed class DurableTimeWindowBuffer<T> :
     IDurableTimeWindowBuffer<T>,
     IDurableTimeWindowBufferCommandHandler<T>,
-    IJournaledState
+    IStateMachine
 {
     private JournalStreamWriter? _writer;
     private readonly TimeWindowBuffer<T> _buffer = new();
@@ -316,28 +316,26 @@ internal sealed class DurableTimeWindowBuffer<T> :
         ArgumentException.ThrowIfNullOrEmpty(key);
         _timeProvider = timeProvider;
         _codec = Helpers.GetCodec<IDurableTimeWindowBufferCommandCodec<T>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count => _buffer.Count;
     public bool IsEmpty => _buffer.IsEmpty;
     public TimeSpan Window => TimeSpan.FromSeconds(_buffer.WindowSeconds);
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and append entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(_buffer.WindowSeconds, Count, _buffer.GetEntries(), snapshotWriter);
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(_buffer.WindowSeconds, Count, _buffer.GetEntries(), snapshotWriter);
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         _buffer.Clear();
         _writer = writer;

@@ -172,7 +172,7 @@ internal sealed class DurableCancellationTokenSourceCommandBinaryCodec(
 internal sealed class DurableCancellationTokenSource :
     IDurableCancellationTokenSource,
     IDurableCancellationTokenSourceCommandHandler,
-    IJournaledState,
+    IStateMachine,
     IDisposable
 {
     private bool _isCanceled;
@@ -224,7 +224,7 @@ internal sealed class DurableCancellationTokenSource :
         _ctsr = ObserveCancellation();
         _scheduledCancellation.Reset();
 
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public CancellationToken Token => _cts.Token;
@@ -260,14 +260,12 @@ internal sealed class DurableCancellationTokenSource :
         }
     }
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         if (_isCanceled || _scheduledCancellation.IsScheduled)
         {
@@ -278,12 +276,12 @@ internal sealed class DurableCancellationTokenSource :
         }
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter)
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter)
     {
         _codec.WriteState(_isCanceled, _scheduledCancellation.IsScheduled, _scheduledCancellation.RequestTicks, _scheduledCancellation.DelayTicks, snapshotWriter);
     }
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         if (_cts.IsCancellationRequested)
         {
@@ -301,7 +299,7 @@ internal sealed class DurableCancellationTokenSource :
         _scheduledCancellation.Reset();
     }
 
-    void IJournaledState.OnWriteCompleted()
+    void IStateMachine.OnWriteCompleted()
     {
         if (IsCancellationPending)
         {
@@ -309,7 +307,7 @@ internal sealed class DurableCancellationTokenSource :
         }
     }
 
-    void IJournaledState.OnRecoveryCompleted()
+    void IStateMachine.OnRecoveryCompleted()
     {
         if (IsCancellationPending)
         {

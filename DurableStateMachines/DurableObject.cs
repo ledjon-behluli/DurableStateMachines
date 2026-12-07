@@ -90,7 +90,7 @@ internal sealed class DurableObjectCommandBinaryCodec<T>(
         }
 
         var field = reader.ReadFieldHeader();
-        handler.ApplyState(codec.ReadValue(ref reader, field));
+        handler.ApplyState(codec.ReadValue(ref reader, field)!);
 
         Helpers.ThrowIfTrailingData(ref reader);
     }
@@ -100,7 +100,7 @@ internal sealed class DurableObjectCommandBinaryCodec<T>(
 internal sealed class DurableObject<T> :
     IDurableObject<T>,
     IDurableObjectCommandHandler<T>,
-    IJournaledState where T : class, new()
+    IStateMachine where T : class, new()
 {
     private T? _value;
     private bool _exists;
@@ -112,7 +112,7 @@ internal sealed class DurableObject<T> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurableObjectCommandCodec<T>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public T Value
@@ -127,14 +127,12 @@ internal sealed class DurableObject<T> :
 
     public bool RecordExists => _exists;
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
         context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We always write the state when AppendEntries is called, because the state
         // object is mutated directly, and we can't easily track if it's dirty or not.
@@ -142,15 +140,15 @@ internal sealed class DurableObject<T> :
         _codec.WriteState(Value, writer);
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteState(Value, snapshotWriter);
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteState(Value, snapshotWriter);
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         _value = null;
         _exists = false;
     }
 
-    void IJournaledState.OnWriteCompleted() => _exists = true;
+    void IStateMachine.OnWriteCompleted() => _exists = true;
 
     #endregion
 

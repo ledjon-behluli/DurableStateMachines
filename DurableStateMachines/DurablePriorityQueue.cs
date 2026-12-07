@@ -230,14 +230,14 @@ internal sealed class DurablePriorityQueueCommandCodec<TElement, TPriority>(
         TElement ReadElement<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return elementCodec.ReadValue(ref reader, field);
+            return elementCodec.ReadValue(ref reader, field)!;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         TPriority ReadPriority<TInput>(ref Reader<TInput> reader)
         {
             var field = reader.ReadFieldHeader();
-            return priorityCodec.ReadValue(ref reader, field);
+            return priorityCodec.ReadValue(ref reader, field)!;
         }
     }
 }
@@ -247,7 +247,7 @@ internal sealed class DurablePriorityQueueCommandCodec<TElement, TPriority>(
 internal sealed class DurablePriorityQueue<TElement, TPriority> :
     IDurablePriorityQueue<TElement, TPriority>,
     IDurablePriorityQueueCommandHandler<TElement, TPriority>,
-    IJournaledState
+    IStateMachine
 {
     private JournalStreamWriter? _writer;
     private readonly PriorityQueue<TElement, TPriority> _items = new();
@@ -259,26 +259,24 @@ internal sealed class DurablePriorityQueue<TElement, TPriority> :
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         _codec = Helpers.GetCodec<IDurablePriorityQueueCommandCodec<TElement, TPriority>>(serviceProvider, options);
-        manager.RegisterState(key, this);
+        manager.RegisterStateMachine(key, this);
     }
 
     public int Count => _items.Count;
 
-    #region IJournalState
+    #region IStateMachine
 
-    IJournaledState IJournaledState.DeepCopy() => throw new NotImplementedException();
-
-    void IJournaledState.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
+    void IStateMachine.ReplayEntry(JournalEntry entry, JournalReplayContext context) =>
        context.GetRequiredCommandCodec(entry.FormatKey, _codec).Apply(entry.Reader, this);
 
-    void IJournaledState.AppendEntries(JournalStreamWriter writer)
+    void IStateMachine.WritePendingEntries(JournalStreamWriter writer)
     {
         // We use a push model, and appened entries upon modification.
     }
 
-    void IJournaledState.AppendSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
+    void IStateMachine.WriteSnapshot(JournalStreamWriter snapshotWriter) => _codec.WriteSnapshot(this, snapshotWriter);
 
-    void IJournaledState.Reset(JournalStreamWriter writer)
+    void IStateMachine.Reset(JournalStreamWriter writer)
     {
         _items.Clear();
         _writer = writer;
